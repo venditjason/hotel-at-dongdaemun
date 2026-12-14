@@ -6146,9 +6146,13 @@ body.shot *, body.shot *::before { transition: none !important; }
     // compile every shader now (hidden objects too) so no material compiles mid-flight
     var hid = []; scene.traverse(function (o) { if (!o.visible) { hid.push(o); o.visible = true; } });
     var seen = new Set(); scene.traverse(function (o) { if (!o.isMesh || o.isPoints) return; [].concat(o.material).forEach(function (m) { if (m && m.transparent && m.depthWrite !== false && m.colorWrite !== false && !m.userData.translucent && !seen.has(m)) { seen.add(m); FADE.push(m); } }); });
-    try { renderer.compile(scene, cam); } catch (e) {}
-    FADE.forEach(function (m) { m.transparent = !m.transparent; m.needsUpdate = true; }); try { renderer.compile(scene, cam); } catch (e) {}
+    // a real render (not renderer.compile, which uses stale per-object clipping state) of everything, in both blend variants
+    POCHE.forEach(function (m) { m.userData.back.visible = true; });
+    var culled = []; scene.traverse(function (o) { if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
+    try { renderer.compile(scene, cam); renderer.render(scene, cam); } catch (e) {}
+    FADE.forEach(function (m) { m.transparent = !m.transparent; m.needsUpdate = true; }); try { renderer.render(scene, cam); } catch (e) {}
     FADE.forEach(function (m) { m.transparent = !m.transparent; m.needsUpdate = true; });
+    culled.forEach(function (o) { o.frustumCulled = true; });
     hid.forEach(function (o) { o.visible = false; });
     W.shadowDirty = true;
     running = true; requestAnimationFrame(frame);
